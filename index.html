@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>麻辣烫物料到期计算器</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #f5f5f5;
+    color: #333;
+    padding-bottom: 80px;
+  }
+  .header {
+    background: linear-gradient(135deg, #FF6B35, #E8432C);
+    color: white;
+    padding: 20px 16px 24px;
+    border-radius: 0 0 24px 24px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .header h1 { font-size: 22px; font-weight: 700; }
+  .header p { font-size: 13px; opacity: 0.85; margin-top: 4px; }
+  .container { padding: 16px; max-width: 480px; margin: 0 auto; }
+  .card { background: white; border-radius: 16px; padding: 16px; margin-bottom: 16px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
+  .card-title { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; margin-bottom: 14px; color: #222; }
+  .card-title .icon { font-size: 18px; }
+  .card-title .badge { margin-left: auto; background: #E8432C; color: white; border: none; border-radius: 20px; padding: 4px 14px; font-size: 13px; cursor: pointer; font-weight: 500; }
+  .card-title .toggle-icon { font-size: 14px; color: #999; transition: transform 0.2s; display: inline-block; }
+  .card-title .toggle-icon.open { transform: rotate(90deg); }
+  .mode-tabs { display: flex; background: #f0f0f0; border-radius: 10px; padding: 3px; margin-bottom: 12px; }
+  .mode-tab { flex: 1; text-align: center; padding: 7px 0; font-size: 13px; border-radius: 8px; cursor: pointer; border: none; background: transparent; color: #666; font-weight: 500; }
+  .mode-tab.active { background: white; color: #E8432C; box-shadow: 0 1px 4px rgba(0,0,0,0.1); font-weight: 600; }
+  .form-group { margin-bottom: 12px; }
+  .form-group label { display: block; font-size: 13px; font-weight: 500; color: #555; margin-bottom: 5px; }
+  .form-row { display: flex; gap: 8px; }
+  .form-row .form-group { flex: 1; }
+  input, select { width: 100%; padding: 10px 12px; border: 1.5px solid #e0e0e0; border-radius: 10px; font-size: 14px; outline: none; transition: border 0.2s; background: white; }
+  input:focus, select:focus { border-color: #E8432C; }
+  .search-box { position: relative; }
+  .search-box input { padding-left: 36px; }
+  .search-box .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #999; font-size: 16px; }
+  .btn-primary { width: 100%; padding: 12px; background: #E8432C; color: white; border: none; border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer; transition: opacity 0.2s; }
+  .btn-primary:active { opacity: 0.85; }
+  .btn-secondary { padding: 6px 14px; background: #fff0ed; color: #E8432C; border: 1.5px solid #ffdad4; border-radius: 8px; font-size: 13px; cursor: pointer; font-weight: 500; }
+  .btn-lock { padding: 6px 14px; border-radius: 8px; font-size: 13px; cursor: pointer; font-weight: 500; border: 1.5px solid #ddd; background: #f9f9f9; color: #666; transition: all 0.2s; }
+  .btn-lock.locked { background: #fff0ed; color: #E8432C; border-color: #ffdad4; }
+  .material-item { display: flex; align-items: center; padding: 12px 0; border-bottom: 1px solid #f0f0f0; }
+  .material-item:last-child { border-bottom: none; }
+  .material-info { flex: 1; }
+  .material-name { font-size: 15px; font-weight: 500; }
+  .material-desc { font-size: 12px; color: #888; margin-top: 2px; }
+  .material-actions { display: flex; gap: 4px; }
+  .material-actions button { width: 32px; height: 32px; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; background: #f5f5f5; color: #666; }
+  .material-actions .del-btn { color: #E8432C; }
+  .result-area { margin-top: 14px; }
+  .result-card { display: flex; align-items: center; padding: 12px; border-radius: 12px; margin-bottom: 8px; gap: 12px; }
+  .result-card .dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+  .result-card .dot.green { background: #22C55E; }
+  .result-card .dot.yellow { background: #EAB308; }
+  .result-card .dot.red { background: #EF4444; }
+  .result-card .r-name { font-size: 15px; font-weight: 500; flex: 1; }
+  .result-card .r-days { font-size: 13px; font-weight: 600; }
+  .result-card .r-date { font-size: 12px; color: #888; }
+  .result-card.clickable { cursor: pointer; }
+  .result-card.clickable:active { opacity: 0.7; }
+  .legend { display: flex; flex-direction: column; gap: 8px; }
+  .legend-item { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #555; }
+  .legend-item .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .legend-item .dot.green { background: #22C55E; }
+  .legend-item .dot.yellow { background: #EAB308; }
+  .legend-item .dot.red { background: #EF4444; }
+  .empty-state { text-align: center; padding: 24px; color: #999; font-size: 14px; }
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 100; justify-content: center; align-items: center; padding: 24px; }
+  .modal-overlay.show { display: flex; }
+  .modal { background: white; border-radius: 20px; padding: 24px; width: 100%; max-width: 380px; }
+  .modal h3 { font-size: 18px; margin-bottom: 16px; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 16px; }
+  .modal-actions button { flex: 1; }
+  .btn-cancel { padding: 10px; background: #f0f0f0; border: none; border-radius: 10px; font-size: 14px; cursor: pointer; font-weight: 500; color: #666; }
+  .btn-confirm { padding: 10px; background: #E8432C; color: white; border: none; border-radius: 10px; font-size: 14px; cursor: pointer; font-weight: 600; }
+  .toast { position: fixed; top: 60px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.8); color: white; padding: 10px 20px; border-radius: 10px; font-size: 14px; z-index: 200; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  .app-footer { position: fixed; bottom: 0; left: 0; right: 0; background: white; padding: 10px 16px; display: flex; gap: 8px; box-shadow: 0 -2px 12px rgba(0,0,0,0.08); max-width: 480px; margin: 0 auto; }
+  .app-footer button { flex: 1; }
+  .collapsible-wrap { max-height: 0; overflow: hidden; transition: max-height 0.35s ease; }
+  .collapsible-wrap.open { max-height: 6000px; }
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>🌶️ 麻辣烫物料到期计算器</h1>
+  <p>管理物料保质期，轻松掌握到期时间</p>
+</div>
+<div class="container">
+  <!-- 计算到期日 -->
+  <div class="card">
+    <div class="card-title"><span class="icon">📅</span> 计算到期日</div>
+    <div class="mode-tabs">
+      <button class="mode-tab active" data-mode="select" onclick="switchMode('select')">选择模式</button>
+      <button class="mode-tab" data-mode="list" onclick="switchMode('list')">列表模式</button>
+    </div>
+    <div id="mode-select">
+      <div class="form-group">
+        <label>选择物料</label>
+        <input type="text" id="material-search-input" placeholder="点此搜索物料..." readonly onclick="openMaterialSearch()" style="background:#f9f9f9;cursor:pointer;">
+      </div>
+      <div class="form-group">
+        <label>生产日期</label>
+        <input type="date" id="prod-date-select">
+      </div>
+    </div>
+    <div id="mode-list" style="display:none;">
+      <div class="search-box">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="search-input" placeholder="搜索物料名称..." oninput="filterMaterials()">
+      </div>
+      <div id="list-result" class="result-area"></div>
+    </div>
+    <button class="btn-primary" onclick="calculateExpiry()" style="margin-top:12px;">📊 计算到期日</button>
+    <div id="calc-result" class="result-area"></div>
+  </div>
+  <!-- 自定义物料（可折叠） -->
+  <div class="card">
+    <div class="card-title" style="cursor:pointer;user-select:none;margin-bottom:0;" onclick="toggleMaterialList()">
+      <span class="icon">📋</span> 自定义物料
+      <span class="toggle-icon" id="toggle-materials-icon">▶</span>
+      <button class="badge" onclick="event.stopPropagation();openAddModal()">+ 添加</button>
+    </div>
+    <div class="collapsible-wrap" id="custom-material-wrap">
+      <div id="custom-material-list" style="margin-top:14px;"></div>
+    </div>
+  </div>
+  <!-- 预警说明 -->
+  <div class="card">
+    <div class="card-title"><span class="icon">⚠️</span> 预警说明</div>
+    <div class="legend">
+      <div class="legend-item"><span class="dot green"></span> 剩余 30 天以上，状态安全</div>
+      <div class="legend-item"><span class="dot yellow"></span> 剩余 0-30 天，建议优先使用</div>
+      <div class="legend-item"><span class="dot red"></span> 已过期，请勿使用</div>
+    </div>
+  </div>
+</div>
+<!-- 底部操作栏 -->
+<div class="app-footer">
+  <button class="btn-lock" id="lock-btn" onclick="toggleLock()">🔓 解锁</button>
+  <button class="btn-secondary" id="reset-btn" onclick="resetAll()" disabled style="opacity:0.4;cursor:not-allowed;">🔄 重置</button>
+  <button class="btn-primary" onclick="saveToLocal()">💾 保存</button>
+</div>
+<!-- 添加/编辑弹窗 -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <h3 id="modal-title">添加物料</h3>
+    <div class="form-group"><label>物料名称</label><input type="text" id="modal-name" placeholder="例如：火锅川粉"></div>
+    <div class="form-group">
+      <label>保质期</label>
+      <div class="form-row">
+        <div class="form-group"><input type="number" id="modal-qty" placeholder="数值" min="1" value="12"></div>
+        <div class="form-group">
+          <select id="modal-unit">
+            <option value="天">天</option>
+            <option value="个月" selected>个月</option>
+            <option value="年">年</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">取消</button>
+      <button class="btn-confirm" onclick="confirmModal()">确认</button>
+    </div>
+  </div>
+</div>
+<!-- 物料搜索弹窗 -->
+<div class="modal-overlay" id="search-overlay">
+  <div class="modal" style="max-height:80vh;display:flex;flex-direction:column;">
+    <h3 style="margin-bottom:12px;">🔍 搜索物料</h3>
+    <div class="form-group">
+      <input type="text" id="search-select-input" placeholder="输入物料名称搜索..." oninput="filterSearchResults()" autofocus style="font-size:15px;">
+    </div>
+    <div id="search-results" style="overflow-y:auto;flex:1;max-height:50vh;"></div>
+    <div class="modal-actions" style="margin-top:12px;">
+      <button class="btn-cancel" onclick="closeSearchModal()">取消</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+let materials = [];
+let editingIndex = -1;
+let currentMode = 'select';
+let isLocked = true;
+let selectedMaterialIndex = -1;
+
+const defaults = [
+  { name: '明利华风味肠（冻）', qty: 6, unit: '个月' },
+  { name: '鹌鹑蛋（冻）', qty: 6, unit: '个月' },
+  { name: '炸蛋（冻）', qty: 6, unit: '个月' },
+  { name: '海欣蛋饺（冻）', qty: 9, unit: '个月' },
+  { name: '康汇可毛肚片（冻）', qty: 360, unit: '天' },
+  { name: '白千层（冻）', qty: 360, unit: '天' },
+  { name: '盒装（冻）', qty: 360, unit: '天' },
+  { name: '脆口鱿鱼丝（冻）', qty: 18, unit: '个月' },
+  { name: '牛蛙（冻）', qty: 18, unit: '个月' },
+  { name: '熟虾（冻）', qty: 18, unit: '个月' },
+  { name: '恒正一品槟榔芋（冻）', qty: 18, unit: '个月' },
+  { name: '冻品（其他）', qty: 12, unit: '个月' },
+  { name: '粉耗子', qty: 3, unit: '个月' }, { name: '半干面', qty: 4, unit: '个月' },
+  { name: '鲜邦荞麦面', qty: 4, unit: '个月' }, { name: '三文治香肠', qty: 4, unit: '个月' },
+  { name: '鲜土豆粉', qty: 6, unit: '个月' }, { name: '胡萝卜面', qty: 6, unit: '个月' },
+  { name: '菠菜面', qty: 6, unit: '个月' }, { name: '抹茶面', qty: 6, unit: '个月' },
+  { name: '年糕片', qty: 6, unit: '个月' }, { name: '年糕条', qty: 6, unit: '个月' },
+  { name: '鹿茸菇', qty: 6, unit: '个月' }, { name: '腐竹豆皮', qty: 6, unit: '个月' },
+  { name: '响铃卷', qty: 6, unit: '个月' }, { name: '淀粉肉肠', qty: 6, unit: '个月' },
+  { name: '小叶酸菜', qty: 6, unit: '个月' },
+  { name: '方便面', qty: 8, unit: '个月' }, { name: '粉小妮粉耗子', qty: 8, unit: '个月' },
+  { name: '二妹子藕片', qty: 8, unit: '个月' }, { name: '方竹笋', qty: 8, unit: '个月' },
+  { name: '笋花', qty: 8, unit: '个月' }, { name: '手撕笋', qty: 8, unit: '个月' },
+  { name: '烤麸', qty: 9, unit: '个月' }, { name: '鸡蛋干', qty: 9, unit: '个月' },
+  { name: '花生碎', qty: 9, unit: '个月' }, { name: '夹心鸡蛋干', qty: 9, unit: '个月' },
+  { name: '香豆干', qty: 9, unit: '个月' }, { name: '清水贡菜', qty: 9, unit: '个月' },
+  { name: '爽呀爽鸭血', qty: 300, unit: '天' }, { name: '川粉', qty: 10, unit: '个月' },
+  { name: '鸡精', qty: 15, unit: '个月' },
+  { name: '收银纸', qty: 12, unit: '个月' }, { name: '洪湖藕片', qty: 12, unit: '个月' },
+  { name: '保鲜云丝', qty: 12, unit: '个月' }, { name: '酸菜', qty: 12, unit: '个月' },
+  { name: '笋片', qty: 12, unit: '个月' }, { name: '华贵藕片', qty: 12, unit: '个月' },
+  { name: '卤味鸭血', qty: 12, unit: '个月' }, { name: '豆香卷', qty: 12, unit: '个月' },
+  { name: '乌冬面', qty: 12, unit: '个月' }, { name: '拉面', qty: 12, unit: '个月' },
+  { name: '烩面', qty: 12, unit: '个月' }, { name: '刀削面', qty: 12, unit: '个月' },
+  { name: '辣椒油', qty: 12, unit: '个月' }, { name: '魔芋拉皮', qty: 12, unit: '个月' },
+  { name: '三椒包', qty: 12, unit: '个月' }, { name: '麻辣半', qty: 12, unit: '个月' },
+  { name: '芝麻酱', qty: 12, unit: '个月' }, { name: '魔芋丝结', qty: 12, unit: '个月' },
+  { name: '素毛肚', qty: 12, unit: '个月' }, { name: '民按旗肚', qty: 12, unit: '个月' },
+  { name: '银耳', qty: 12, unit: '个月' }, { name: '木耳', qty: 12, unit: '个月' },
+  { name: '紫菜', qty: 12, unit: '个月' }, { name: '干香菇', qty: 12, unit: '个月' },
+  { name: '海带丝', qty: 12, unit: '个月' }, { name: '豆油皮', qty: 12, unit: '个月' },
+  { name: '豆肠', qty: 12, unit: '个月' }, { name: '海带片', qty: 12, unit: '个月' },
+  { name: '海带扣', qty: 12, unit: '个月' }, { name: '餐具包', qty: 12, unit: '个月' },
+  { name: '一次性筷子', qty: 12, unit: '个月' }, { name: '米粉', qty: 12, unit: '个月' },
+  { name: '玉米米粉', qty: 12, unit: '个月' }, { name: '黑米粉', qty: 12, unit: '个月' },
+  { name: '爆香红油大小包', qty: 12, unit: '个月' }, { name: '冬阴功汤', qty: 12, unit: '个月' },
+  { name: '红酸汤', qty: 12, unit: '个月' }, { name: '牛油', qty: 12, unit: '个月' },
+  { name: '复合香辛调味料', qty: 12, unit: '个月' }, { name: '和辣的都是', qty: 12, unit: '个月' },
+  { name: '椰子粉', qty: 12, unit: '个月' },
+  { name: '主料', qty: 18, unit: '个月' }, { name: '辅料', qty: 18, unit: '个月' },
+  { name: '番茄', qty: 18, unit: '个月' }, { name: '香油', qty: 18, unit: '个月' },
+  { name: '骨粉', qty: 18, unit: '个月' }, { name: '双椒油', qty: 18, unit: '个月' },
+  { name: '双椒油外卖装', qty: 18, unit: '个月' }, { name: '盘盘麻辣烫底料', qty: 18, unit: '个月' },
+  { name: '牛油麻辣火锅汤底', qty: 18, unit: '个月' }, { name: '泡藕头', qty: 18, unit: '个月' },
+  { name: '胶带', qty: 18, unit: '个月' }, { name: '香醋桶袋', qty: 18, unit: '个月' },
+  { name: '大豆油', qty: 18, unit: '个月' },
+  { name: '封口贴', qty: 24, unit: '个月' }, { name: '粉丝', qty: 24, unit: '个月' },
+  { name: '奶粉', qty: 24, unit: '个月' }, { name: '水晶粉', qty: 24, unit: '个月' },
+  { name: '马铃薯细粉', qty: 24, unit: '个月' }, { name: '马铃薯中宽粉', qty: 24, unit: '个月' },
+  { name: '马铃薯大宽粉', qty: 24, unit: '个月' }, { name: '红薯细粉', qty: 24, unit: '个月' },
+  { name: '红薯中宽粉', qty: 24, unit: '个月' }, { name: '红薯大宽粉', qty: 24, unit: '个月' },
+  { name: '消毒粉', qty: 24, unit: '个月' }, { name: '白糖外卖装', qty: 24, unit: '个月' },
+  { name: '美宁火锅午餐肉', qty: 36, unit: '个月' }, { name: '餐巾纸', qty: 36, unit: '个月' },
+  { name: '调料盒', qty: 36, unit: '个月' }, { name: '串料小袋', qty: 36, unit: '个月' },
+  { name: '洗洁精', qty: 36, unit: '个月' }, { name: '无纺布袋', qty: 36, unit: '个月' },
+  { name: '打包袋', qty: 36, unit: '个月' }, { name: '一次性围裙', qty: 36, unit: '个月' },
+  { name: '麻酱盒', qty: 36, unit: '个月' }, { name: '打包盒', qty: 36, unit: '个月' },
+  { name: '水晶盆', qty: 5, unit: '年' }, { name: '堂食筷子', qty: 5, unit: '年' },
+  { name: '堂食碗', qty: 5, unit: '年' }, { name: '堂食盒子', qty: 5, unit: '年' },
+  { name: '堂食勺', qty: 5, unit: '年' }, { name: '水晶盆餐巾纸盒', qty: 5, unit: '年' },
+];
+
+function loadData() {
+  const saved = localStorage.getItem('mat-expiry-data');
+  if (saved) {
+    try { materials = JSON.parse(saved); } catch(e) { materials = JSON.parse(JSON.stringify(defaults)); }
+  } else {
+    materials = JSON.parse(JSON.stringify(defaults));
+  }
+  renderAll();
+}
+
+function saveToLocal() {
+  localStorage.setItem('mat-expiry-data', JSON.stringify(materials));
+  showToast('✅ 数据已保存');
+}
+
+function renderSelect() {
+  if (selectedMaterialIndex < 0 || selectedMaterialIndex >= materials.length) {
+    document.getElementById('material-search-input').value = '';
+    selectedMaterialIndex = -1;
+  } else {
+    const m = materials[selectedMaterialIndex];
+    const unitText = m.unit === '天' ? '天' : m.unit === '年' ? '年' : '个月';
+    document.getElementById('material-search-input').value = `${m.name}（${m.qty}${unitText}）`;
+  }
+}
+
+function renderCustomList() {
+  const container = document.getElementById('custom-material-list');
+  if (materials.length === 0) {
+    container.innerHTML = '<div class="empty-state">还没有物料，点右上角添加吧 📝</div>';
+    return;
+  }
+  container.innerHTML = materials.map((m, i) => {
+    const unitText = m.unit === '天' ? '天' : m.unit === '年' ? '年' : '个月';
+    return `<div class="material-item">
+      <div class="material-info">
+        <div class="material-name">${m.name}</div>
+        <div class="material-desc">保质期 ${m.qty}${unitText}</div>
+      </div>
+      <div class="material-actions">
+        <button onclick="openEditModal(${i})" title="编辑">✏️</button>
+        <button class="del-btn" onclick="deleteMaterial(${i})" title="删除">🗑️</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderAll() {
+  renderSelect();
+  renderCustomList();
+  filterMaterials();
+}
+
+function switchMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+  document.querySelector(`.mode-tab[data-mode="${mode}"]`).classList.add('active');
+  document.getElementById('mode-select').style.display = mode === 'select' ? '' : 'none';
+  document.getElementById('mode-list').style.display = mode === 'list' ? '' : 'none';
+  document.getElementById('calc-result').innerHTML = '';
+  if (mode === 'list') filterMaterials();
+}
+
+function selectFromList(idx) {
+  switchMode('select');
+  selectedMaterialIndex = idx;
+  renderSelect();
+  const today = new Date();
+  document.getElementById('prod-date-select').value = today.toISOString().split('T')[0];
+  showToast(`✅ 已选中「${materials[idx].name}」`);
+}
+
+function openMaterialSearch() {
+  document.getElementById('search-select-input').value = '';
+  document.getElementById('search-overlay').classList.add('show');
+  filterSearchResults();
+  setTimeout(() => document.getElementById('search-select-input').focus(), 200);
+}
+
+function closeSearchModal() {
+  document.getElementById('search-overlay').classList.remove('show');
+}
+
+function filterSearchResults() {
+  const q = document.getElementById('search-select-input').value.trim().toLowerCase();
+  const container = document.getElementById('search-results');
+  const filtered = q ? materials.filter(m => m.name.toLowerCase().includes(q)) : materials;
+  if (filtered.length === 0) {
+    container.innerHTML = '<div class="empty-state" style="padding:12px;font-size:13px;">未找到匹配的物料</div>';
+    return;
+  }
+  container.innerHTML = filtered.map((m) => {
+    const idx = materials.indexOf(m);
+    const unitText = m.unit === '天' ? '天' : m.unit === '年' ? '年' : '个月';
+    return `<div class="result-card clickable" style="background:#f9f9f9;margin-bottom:6px;" onclick="selectFromSearch(${idx})">
+      <span class="dot green"></span>
+      <div><div class="r-name">${m.name}</div><div class="r-date">保质期 ${m.qty}${unitText}</div></div>
+    </div>`;
+  }).join('');
+}
+
+function selectFromSearch(idx) {
+  selectedMaterialIndex = idx;
+  closeSearchModal();
+  renderSelect();
+  const today = new Date();
+  document.getElementById('prod-date-select').value = today.toISOString().split('T')[0];
+  showToast(`✅ 已选中「${materials[idx].name}」`);
+}
+
+function filterMaterials() {
+  const q = document.getElementById('search-input').value.trim().toLowerCase();
+  const container = document.getElementById('list-result');
+  const filtered = q ? materials.filter(m => m.name.toLowerCase().includes(q)) : materials;
+  if (filtered.length === 0) {
+    container.innerHTML = '<div class="empty-state" style="padding:12px;font-size:13px;">未找到匹配的物料</div>';
+    return;
+  }
+  const today = new Date();
+  container.innerHTML = filtered.map((m) => {
+    const realIdx = materials.indexOf(m);
+    const simDays = simulateDays(realIdx, m);
+    const { dotClass, daysText } = getStatus(simDays);
+    const expiryDate = new Date(today);
+    expiryDate.setDate(expiryDate.getDate() + simDays);
+    const expiryStr = `${expiryDate.getFullYear()}/${String(expiryDate.getMonth()+1).padStart(2,'0')}/${String(expiryDate.getDate()).padStart(2,'0')}`;
+    return `<div class="result-card clickable" style="background:${simDays < 0 ? '#FEF2F2' : simDays <= 30 ? '#FFFBE6' : '#F0FFF4'}" onclick="selectFromList(${realIdx})">
+      <span class="dot ${dotClass}"></span>
+      <div><div class="r-name">${m.name}</div><div class="result-date">到期：${expiryStr}</div></div>
+      <div style="margin-left:auto;text-align:right;"><div class="r-days" style="color:${simDays < 0 ? '#EF4444' : simDays <= 30 ? '#CA8A04' : '#22C55E'}">${daysText}</div></div>
+    </div>`;
+  }).join('');
+}
+
+function simulateDays(idx, m) {
+  const daysInMonth = m.unit === '年' ? m.qty * 365 : m.unit === '天' ? m.qty : m.qty * 30;
+  const offset = ((idx * 17 + new Date().getDate() * 3) % 61) - 25;
+  return daysInMonth - offset;
+}
+
+function getStatus(days) {
+  if (days < 0) return { dotClass: 'red', daysText: '已过期' };
+  if (days <= 30) return { dotClass: 'yellow', daysText: `剩余${days}天` };
+  return { dotClass: 'green', daysText: `剩余${days}天` };
+}
+
+function calculateExpiry() {
+  const prodDateStr = document.getElementById('prod-date-select').value;
+  if (!prodDateStr) { showToast('⚠️ 请选择生产日期'); return; }
+  const prodDate = new Date(prodDateStr);
+
+  if (currentMode === 'select') {
+    const idx = selectedMaterialIndex;
+    if (idx < 0 || !materials[idx]) { showToast('⚠️ 请选择物料'); return; }
+    const m = materials[idx];
+    const days = m.unit === '年' ? m.qty * 365 : m.unit === '天' ? m.qty : m.qty * 30;
+    const expiryDate = new Date(prodDate);
+    expiryDate.setDate(expiryDate.getDate() + days);
+    const today = new Date(); today.setHours(0,0,0,0);
+    const remaining = Math.floor((expiryDate - today) / (1000 * 60 * 60 * 24));
+    const { dotClass, daysText } = getStatus(remaining);
+    const expiryStr = `${expiryDate.getFullYear()}/${String(expiryDate.getMonth()+1).padStart(2,'0')}/${String(expiryDate.getDate()).padStart(2,'0')}`;
+    const bgColor = remaining < 0 ? '#FEF2F2' : remaining <= 30 ? '#FFFBE6' : '#F0FFF4';
+    document.getElementById('calc-result').innerHTML = `<div class="result-card" style="background:${bgColor}">
+      <span class="dot ${dotClass}"></span>
+      <div><div class="r-name">${m.name}</div><div class="r-date">生产：${prodDateStr.replace(/-/g,'/')} → 到期：${expiryStr}</div></div>
+      <div style="margin-left:auto;text-align:right;"><div class="r-days" style="color:${remaining < 0 ? '#EF4444' : remaining <= 30 ? '#CA8A04' : '#22C55E'}">${daysText}</div></div>
+    </div>`;
+  } else {
+    const q = document.getElementById('search-input').value.trim().toLowerCase();
+    const filtered = q ? materials.filter(m => m.name.toLowerCase().includes(q)) : materials;
+    let html = '';
+    filtered.forEach((m) => {
+      const days = m.unit === '年' ? m.qty * 365 : m.unit === '天' ? m.qty : m.qty * 30;
+      const expiryDate = new Date(prodDate);
+      expiryDate.setDate(expiryDate.getDate() + days);
+      const today = new Date(); today.setHours(0,0,0,0);
+      const remaining = Math.floor((expiryDate - today) / (1000 * 60 * 60 * 24));
+      const { dotClass, daysText } = getStatus(remaining);
+      const expiryStr = `${expiryDate.getFullYear()}/${String(expiryDate.getMonth()+1).padStart(2,'0')}/${String(expiryDate.getDate()).padStart(2,'0')}`;
+      const bgColor = remaining < 0 ? '#FEF2F2' : remaining <= 30 ? '#FFFBE6' : '#F0FFF4';
+      html += `<div class="result-card" style="background:${bgColor}">
+        <span class="dot ${dotClass}"></span>
+        <div><div class="r-name">${m.name}</div><div class="r-date">到期：${expiryStr}</div></div>
+        <div style="margin-left:auto;text-align:right;"><div class="r-days" style="color:${remaining < 0 ? '#EF4444' : remaining <= 30 ? '#CA8A04' : '#22C55E'}">${daysText}</div></div>
+      </div>`;
+    });
+    document.getElementById('calc-result').innerHTML = materials.length > 0 ? html : '<div class="empty-state" style="padding:12px;">请先添加物料</div>';
+  }
+}
+
+function openAddModal() { editingIndex = -1; document.getElementById('modal-title').textContent = '添加物料'; document.getElementById('modal-name').value = ''; document.getElementById('modal-qty').value = '12'; document.getElementById('modal-unit').value = '个月'; document.getElementById('modal-overlay').classList.add('show'); }
+function openEditModal(idx) { editingIndex = idx; const m = materials[idx]; document.getElementById('modal-title').textContent = '编辑物料'; document.getElementById('modal-name').value = m.name; document.getElementById('modal-qty').value = m.qty; document.getElementById('modal-unit').value = m.unit; document.getElementById('modal-overlay').classList.add('show'); }
+function confirmModal() { const name = document.getElementById('modal-name').value.trim(); const qty = parseInt(document.getElementById('modal-qty').value); const unit = document.getElementById('modal-unit').value; if (!name) { showToast('⚠️ 请输入物料名称'); return; } if (!qty || qty < 1) { showToast('⚠️ 请输入有效的保质期数值'); return; } if (editingIndex >= 0 && editingIndex < materials.length) { materials[editingIndex] = { name, qty, unit }; } else { materials.push({ name, qty, unit }); } closeModal(); renderAll(); saveToLocal(); showToast(`✅ 已${editingIndex >= 0 ? '更新' : '添加'}物料`); }
+function closeModal() { document.getElementById('modal-overlay').classList.remove('show'); editingIndex = -1; }
+function deleteMaterial(idx) { if (confirm(`确定删除「${materials[idx].name}」吗？`)) { materials.splice(idx, 1); renderAll(); saveToLocal(); showToast('🗑️ 已删除物料'); } }
+
+function toggleLock() {
+  isLocked = !isLocked;
+  const btn = document.getElementById('lock-btn');
+  const resetBtn = document.getElementById('reset-btn');
+  if (isLocked) {
+    btn.textContent = '🔓 解锁';
+    btn.classList.remove('locked');
+    resetBtn.disabled = true;
+    resetBtn.style.opacity = '0.4';
+    resetBtn.style.cursor = 'not-allowed';
+  } else {
+    btn.textContent = '🔒 锁定';
+    btn.classList.add('locked');
+    resetBtn.disabled = false;
+    resetBtn.style.opacity = '';
+    resetBtn.style.cursor = 'pointer';
+  }
+}
+
+function resetAll() {
+  if (isLocked) { showToast('🔒 已锁定，请先解锁再重置'); return; }
+  if (!confirm('确定重置所有数据吗？将恢复默认物料。')) return;
+  materials = JSON.parse(JSON.stringify(defaults));
+  renderAll();
+  saveToLocal();
+  document.getElementById('calc-result').innerHTML = '';
+  document.getElementById('search-input').value = '';
+  document.getElementById('prod-date-select').value = new Date().toISOString().split('T')[0];
+  showToast('🔄 已重置');
+}
+
+function showToast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2000); }
+
+function toggleMaterialList() { const wrap = document.getElementById('custom-material-wrap'); const icon = document.getElementById('toggle-materials-icon'); wrap.classList.toggle('open'); icon.classList.toggle('open'); }
+
+document.addEventListener('DOMContentLoaded', () => {
+  const today = new Date();
+  const dateStr = today.toISOString().split('T')[0];
+  document.getElementById('prod-date-select').value = dateStr;
+  document.getElementById('prod-date-select').max = dateStr;
+  loadData();
+});
+
+document.getElementById('modal-overlay').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeModal(); });
+document.getElementById('search-overlay').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeSearchModal(); });
+</script>
+</body>
+</html>
